@@ -1,7 +1,10 @@
 import streamlit as st
 import pickle
 import requests
- #PAGE CONFIG 
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+# PAGE CONFIG 
 st.set_page_config(
     page_title="Netflix Movie Recommender",
     page_icon="🎬",
@@ -10,12 +13,17 @@ st.set_page_config(
 
 #  LOAD DATA 
 movies = pickle.load(open("movies.pkl", "rb"))
-similarity = pickle.load(open("similarity.pkl", "rb"))
+
+#  CREATE SIMILARITY (NO similarity.pkl needed) 
+cv = CountVectorizer(max_features=5000, stop_words="english")
+vectors = cv.fit_transform(movies["tags"].fillna("")).toarray()
+similarity = cosine_similarity(vectors)
 
 #  API KEY 
 API_KEY = "09bf6d4239d042774f096e93e4c680f3"
 
-#  FETCH POSTER 
+# FETCH POSTER 
+@st.cache_data(show_spinner=False)
 def fetch_poster(movie_id):
     try:
         url = f"https://api.themoviedb.org/3/movie/{movie_id}?api_key={API_KEY}"
@@ -24,7 +32,7 @@ def fetch_poster(movie_id):
             "User-Agent": "Mozilla/5.0"
         }
 
-        response = requests.get(url, headers=headers, timeout=15)
+        response = requests.get(url, headers=headers, timeout=10)
         data = response.json()
 
         if "poster_path" in data and data["poster_path"]:
@@ -34,7 +42,6 @@ def fetch_poster(movie_id):
 
     except:
         return "https://via.placeholder.com/500x750?text=Error"
-
 
 #  RECOMMEND FUNCTION 
 def recommend(movie):
@@ -56,7 +63,6 @@ def recommend(movie):
         recommended_posters.append(fetch_poster(movie_id))
 
     return recommended_movies, recommended_posters
-
 
 #  CSS 
 st.markdown("""
@@ -95,9 +101,9 @@ img{
 </style>
 """, unsafe_allow_html=True)
 
-#  HEADER 
+#  HEADer
 st.markdown("""
-<h1 style='text-align:center;'> NETFLIX MOVIE RECOMMENDER</h1>
+<h1 style='text-align:center;'>🎬 NETFLIX MOVIE RECOMMENDER</h1>
 <p style='text-align:center; font-size:18px;'>
 AI Powered Personalized Movie Recommendation System
 </p>
