@@ -1,10 +1,64 @@
 import streamlit as st
 import pickle
 import requests
+ #PAGE CONFIG 
+st.set_page_config(
+    page_title="Netflix Movie Recommender",
+    page_icon="🎬",
+    layout="wide"
+)
 
-st.set_page_config(page_title="Netflix Recommender", layout="wide")
+#  LOAD DATA 
+movies = pickle.load(open("movies.pkl", "rb"))
+similarity = pickle.load(open("similarity.pkl", "rb"))
 
-# ---------------- CSS ----------------
+#  API KEY 
+API_KEY = "09bf6d4239d042774f096e93e4c680f3"
+
+#  FETCH POSTER 
+def fetch_poster(movie_id):
+    try:
+        url = f"https://api.themoviedb.org/3/movie/{movie_id}?api_key={API_KEY}"
+
+        headers = {
+            "User-Agent": "Mozilla/5.0"
+        }
+
+        response = requests.get(url, headers=headers, timeout=15)
+        data = response.json()
+
+        if "poster_path" in data and data["poster_path"]:
+            return "https://image.tmdb.org/t/p/w500" + data["poster_path"]
+
+        return "https://via.placeholder.com/500x750?text=No+Poster"
+
+    except:
+        return "https://via.placeholder.com/500x750?text=Error"
+
+
+#  RECOMMEND FUNCTION 
+def recommend(movie):
+    movie_index = movies[movies['title'] == movie].index[0]
+    distances = similarity[movie_index]
+
+    movie_list = sorted(
+        list(enumerate(distances)),
+        reverse=True,
+        key=lambda x: x[1]
+    )[1:6]
+
+    recommended_movies = []
+    recommended_posters = []
+
+    for i in movie_list:
+        movie_id = movies.iloc[i[0]].movie_id
+        recommended_movies.append(movies.iloc[i[0]].title)
+        recommended_posters.append(fetch_poster(movie_id))
+
+    return recommended_movies, recommended_posters
+
+
+#  CSS 
 st.markdown("""
 <style>
 .stApp{
@@ -16,81 +70,58 @@ h1,h2,h3,p,label{
     color:white !important;
 }
 
-div[data-baseweb="select"] > div {
-    background-color:#141414 !important;
+div[data-baseweb="select"] > div{
+    background-color:#111111 !important;
     color:white !important;
+    border-radius:10px;
 }
 
 .stButton>button{
-    background-color:#E50914;
+    background-color:red;
     color:white;
     border:none;
     border-radius:8px;
-    height:45px;
-    width:180px;
-    font-size:18px;
+    padding:10px 25px;
+    font-weight:bold;
 }
 
 .stButton>button:hover{
-    background-color:#ff1f1f;
+    background-color:#ff3333;
 }
 
 img{
-    border-radius:10px;
+    border-radius:12px;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- Load Data ----------------
-movies = pickle.load(open("movies.pkl","rb"))
-similarity = pickle.load(open("similarity.pkl","rb"))
+#  HEADER 
+st.markdown("""
+<h1 style='text-align:center;'> NETFLIX MOVIE RECOMMENDER</h1>
+<p style='text-align:center; font-size:18px;'>
+AI Powered Personalized Movie Recommendation System
+</p>
+<hr>
+""", unsafe_allow_html=True)
 
-API_KEY = "YOUR_API_KEY"
-
-# ---------------- Poster Cache ----------------
-@st.cache_data
-def fetch_poster(movie_id):
-    try:
-        url = f"https://api.themoviedb.org/3/movie/{movie_id}?api_key={API_KEY}"
-        data = requests.get(url).json()
-
-        return "https://image.tmdb.org/t/p/w500" + data["poster_path"]
-    except:
-        return "https://via.placeholder.com/300x450?text=No+Image"
-
-# ---------------- Recommend ----------------
-def recommend(movie):
-    index = movies[movies['title']==movie].index[0]
-    distances = similarity[index]
-
-    movies_list = sorted(list(enumerate(distances)),
-                         reverse=True,
-                         key=lambda x:x[1])
-
-    names=[]
-    posters=[]
-
-    for i in movies_list[1:6]:
-        movie_id = movies.iloc[i[0]].movie_id
-        names.append(movies.iloc[i[0]].title)
-        posters.append(fetch_poster(movie_id))
-
-    return names,posters
-
-# ---------------- UI ----------------
-st.markdown("<h1 style='text-align:center;color:#E50914;'>NETFLIX MOVIE RECOMMENDER</h1>", unsafe_allow_html=True)
-
+#  SELECT MOVIE 
 selected_movie = st.selectbox(
     "Choose a Movie",
     movies['title'].values
 )
 
+#  BUTTON 
 if st.button("Recommend"):
-    names,posters = recommend(selected_movie)
 
-    cols = st.columns(5)
+    with st.spinner("Finding Best Movies For You..."):
 
-    for i in range(5):
-        with cols[i]:
-            st.image(posters[i])
-            st.caption(names[i])
+        names, posters = recommend(selected_movie)
+
+        st.subheader("Top Recommendations")
+
+        cols = st.columns(5)
+
+        for i in range(5):
+            with cols[i]:
+                st.image(posters[i])
+                st.caption(names[i])
